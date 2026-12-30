@@ -158,6 +158,7 @@ def main():
     out_dir = tk.StringVar(value=settings["out_dir"])
     status = tk.StringVar(value="Add images to start.")
     events = queue.Queue()
+    cancelled = threading.Event()
     sources = []
 
     frame = ttk.Frame(root, padding=12)
@@ -181,11 +182,23 @@ def main():
             title="Add images",
             filetypes=[("PNG and JPEG images", "*.png *.jpg *.jpeg *.PNG *.JPG *.JPEG"), ("All files", "*")],
         )
-        for path in chosen:
-            if path not in sources:
+        add_paths(chosen)
+
+    def add_paths(paths):
+        skipped = 0
+        for path in map(str, map(Path, paths)):
+            if not os.path.isfile(path):
+                skipped += 1
+            elif path not in sources:
                 sources.append(path)
                 listbox.insert("end", path)
-        status.set(f"{len(sources)} image(s) in the list.")
+        note = f" Skipped {skipped} item(s) that are not files." if skipped else ""
+        status.set(f"{len(sources)} image(s) in the list.{note}")
+
+    def drop_images(event):
+        if str(convert_button.cget("state")) != "disabled":  # ignore drops during a run
+            add_paths(root.tk.splitlist(event.data))
+        return event.action
 
     def remove_selected():
         for index in reversed(listbox.curselection()):
@@ -221,16 +234,26 @@ def main():
     def set_enabled(enabled):
         for widget in controls:
             widget.configure(state="normal" if enabled else "disabled")
+        cancel_button.configure(state="disabled" if enabled else "normal")
         if enabled:
             update_quality()
 
     def work(batch, folder, limit, chosen_quality):
         for path in batch:
+            # shortcut: the current image finishes first, kill the ImageMagick process if that gets too slow
+            if cancelled.is_set():
+                break
             try:
                 target = convert(magick, path, folder, limit, chosen_quality)
                 events.put((True, f"OK  {Path(path).name}  ->  {target.name}"))
             except Exception as error:  # one bad file must not stop the batch
                 events.put((False, f"FAILED  {Path(path).name}: {error}"))
+        events.put(None)
+
+    def cancel():
+        cancelled.set()
+        cancel_button.configure(state="disabled")
+        status.set("Cancelling after the current image...")
 
     def start():
         try:
@@ -245,6 +268,7 @@ def main():
             messagebox.showerror("Output folder", "Choose an existing output folder.")
             return
         store_settings()
+        cancelled.clear()
         set_enabled(False)
         progress.configure(maximum=len(sources), value=0)
         status.set(f"Converting 0 of {len(sources)}...")
@@ -254,17 +278,21 @@ def main():
 
     def poll(total, done, failed):
         while not events.empty():
-            succeeded, line = events.get()
+            event = events.get()
+            if event is None:
+                left = total - done
+                summary = f"{done - failed} converted, {failed} failed"
+                status.set(f"Cancelled: {summary}, {left} not converted." if left else f"Done: {summary}.")
+                set_enabled(True)
+                return
+            succeeded, line = event
             done += 1
             failed += not succeeded
             write_log(line)
             progress.configure(value=done)
-            status.set(f"Converting {done} of {total}...")
-        if done < total:
-            root.after(100, poll, total, done, failed)
-        else:
-            status.set(f"Done: {done - failed} converted, {failed} failed.")
-            set_enabled(True)
+            if not cancelled.is_set():
+                status.set(f"Converting {done} of {total}...")
+        root.after(100, poll, total, done, failed)
 
     def close():
         store_settings()
@@ -278,6 +306,14 @@ def main():
     for button in (add_button, remove_button, clear_button):
         button.pack(side="left", padx=(0, 6))
     listbox = scrolled(tk.Listbox, 1, selectmode="extended", height=8)
+    try:
+        from tkinterdnd2 import DND_FILES, TkinterDnD
+        TkinterDnD.require(root)
+        listbox.drop_target_register(DND_FILES)
+        listbox.dnd_bind("<<Drop>>", drop_images)
+        status.set("Add images or drop them on the list.")
+    except (ImportError, RuntimeError, tk.TclError):
+        pass  # optional: everything else works without drag and drop
 
     ttk.Label(frame, text="Max resolution (px)").grid(row=2, column=0, sticky="w", pady=4)
     size_entry = ttk.Entry(frame, textvariable=max_px, width=10)
@@ -297,8 +333,12 @@ def main():
     folder_button = ttk.Button(frame, text="Browse...", command=choose_folder)
     folder_button.grid(row=4, column=2)
 
-    convert_button = ttk.Button(frame, text="Convert", command=start)
-    convert_button.grid(row=5, column=0, sticky="w", pady=(8, 4))
+    actions = ttk.Frame(frame)
+    actions.grid(row=5, column=0, sticky="w", pady=(8, 4))
+    convert_button = ttk.Button(actions, text="Convert", command=start)
+    convert_button.pack(side="left", padx=(0, 6))
+    cancel_button = ttk.Button(actions, text="Cancel", command=cancel, state="disabled")
+    cancel_button.pack(side="left")
     progress = ttk.Progressbar(frame)
     progress.grid(row=5, column=1, columnspan=2, sticky="ew", padx=(8, 0))
     ttk.Label(frame, textvariable=status).grid(row=6, column=0, columnspan=3, sticky="w")

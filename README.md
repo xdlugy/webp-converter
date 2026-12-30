@@ -2,7 +2,14 @@
 
 A small desktop app that converts batches of PNG and JPEG images to WebP. PNG transparency is kept, including partial transparency. Runs on Windows 10/11 and Linux.
 
-## Install
+## Windows app (.exe)
+
+1. Install ImageMagick once: `winget install ImageMagick.ImageMagick`
+2. Download `WebP-Converter.exe` from this repository's Releases page and open it. Python is not needed.
+
+The file is not code-signed, so Windows SmartScreen may show a warning the first time.
+
+## Install from source
 
 You need Python 3.9 or newer and ImageMagick.
 
@@ -23,6 +30,14 @@ sudo apt install python3 python3-tk imagemagick
 
 On other Linux distributions, install Python 3, its tkinter package and ImageMagick with WebP support.
 
+**Drag and drop** needs one extra package. Everything else works without it.
+
+```
+python -m pip install -r requirements.txt
+```
+
+Some Linux distributions only allow this inside a virtual environment. Create it with `python3 -m venv --system-site-packages .venv`, then use `.venv/bin/python` in place of `python`.
+
 ## Run
 
 From this folder:
@@ -33,9 +48,9 @@ python webp_converter.py
 
 On Linux, use `python3`.
 
-1. Add images.
+1. Add images with **Add images...** or drop files on the list.
 2. Optionally set a max resolution.
-3. Choose an output folder and press **Convert**.
+3. Choose an output folder and press **Convert**. **Cancel** stops the batch after the current image; finished files are kept.
 
 ## Settings
 
@@ -59,4 +74,20 @@ File names are made web-safe: `Zdjęcie Łódź (1).PNG` becomes `zdjecie-lodz-1
 
 ```
 python -m unittest
+```
+
+## Build the .exe
+
+On Windows:
+
+```
+python -m pip install -r requirements.txt pyinstaller
+python -m PyInstaller --onefile --windowed --name WebP-Converter webp_converter.py
+```
+
+The result is `dist/WebP-Converter.exe`. GitHub also builds it and attaches it to a release whenever a version tag is pushed:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
 ```
