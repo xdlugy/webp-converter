@@ -156,6 +156,7 @@ def main():
     lossy = tk.BooleanVar(value=settings["lossy"])
     quality = tk.IntVar(value=settings["quality"])
     out_dir = tk.StringVar(value=settings["out_dir"])
+    auto_dir = tk.StringVar()  # last folder filled in automatically, so a chosen one is never replaced
     status = tk.StringVar(value="Add images to start.")
     events = queue.Queue()
     cancelled = threading.Event()
@@ -189,7 +190,11 @@ def main():
         for path in map(str, map(Path, paths)):
             if not os.path.isfile(path):
                 skipped += 1
-            elif path not in sources:
+                continue
+            if out_dir.get() in ("", auto_dir.get()):
+                auto_dir.set(os.path.dirname(path))
+                out_dir.set(auto_dir.get())
+            if path not in sources:
                 sources.append(path)
                 listbox.insert("end", path)
         note = f" Skipped {skipped} item(s) that are not files." if skipped else ""
@@ -221,9 +226,8 @@ def main():
         quality_label.configure(text=str(quality.get()) if lossy.get() else "Lossless")
 
     def store_settings():
-        save_settings(
-            {"max_px": max_px.get(), "lossy": lossy.get(), "quality": quality.get(), "out_dir": out_dir.get()}
-        )
+        chosen_dir = "" if out_dir.get() == auto_dir.get() else out_dir.get()
+        save_settings({"max_px": max_px.get(), "lossy": lossy.get(), "quality": quality.get(), "out_dir": chosen_dir})
 
     def write_log(line):
         log.configure(state="normal")

@@ -50,13 +50,13 @@ On Linux, use `python3`.
 
 1. Add images with **Add images...** or drop files on the list.
 2. Optionally set a max resolution.
-3. Choose an output folder and press **Convert**. **Cancel** stops the batch after the current image; finished files are kept.
+3. Check the output folder and press **Convert**. **Cancel** stops the batch after the current image; finished files are kept.
 
 ## Settings
 
 - **Max resolution:** the longest side in pixels. At 1000, a 2000x1000 image becomes 1000x500 and a 2000x4000 image becomes 500x1000. Images are never enlarged or stretched. Leave it blank to keep the original size.
 - **Smaller files (lossy):** off by default, so pixels are not degraded. Turn it on to choose a quality from 1 to 100. Transparency stays lossless either way.
-- **Output folder:** existing files are never overwritten. A duplicate name becomes `name-2.webp`.
+- **Output folder:** follows the folder of the last added image. If you choose a folder yourself, it is kept and remembered; clear the field to go back to following. Existing files are never overwritten. A duplicate name becomes `name-2.webp`.
 
 Settings are remembered in `.webp-converter.json` in your home folder.
 
